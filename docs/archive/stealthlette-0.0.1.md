@@ -1,0 +1,509 @@
+﻿# Stealthlette: private by design
+
+## Pitch
+
+Stealthlette is a secure docs + messaging workspace for small, trusted groups who assume the cloud might get subject to compelled access, a device might get seized, or infrastructure might get compelled. The server is treated as untrusted: it stores and routes encrypted blobs and minimal metadata, but it can't read your content. Keys live on member devices, protected by passkeys, and all content is end-to-end encrypted in the client (hybrid post-quantum + classical) before it ever hits storage. Invites, recovery, and key rotations are verified out-of-band over Signal so trust stays human and explicit. The goal is simple: if someone "takes the server," they still don't get the work.
+
+## Architecture Overview
+
+Stealthlette follows one rule: the server is untrusted. Documents and messages are encrypted in the browser before any request reaches the backend. "Take the cloud" events (legal demands, compromised infrastructure, compelled providers) yield ciphertext and little else. Authentication is passkey-first (WebAuthn). Passkeys gate access to each user's encrypted key bundles, so the keys needed to decrypt content live on member devices, not on the server.
+
+The backend is a zero-ops Cloudflare stack: a static SPA on Pages, a per-app Gateway Worker that validates a short-lived OIDC JWT and routes via Service Bindings to private Workers, and encrypted blob storage in R2 with minimal indexing in D1/KV. Identity is used only in transit for authorization. Nothing identifiable is written to storage in plaintext. For messaging, each conversation is a Durable Object that assigns sequence numbers and relays ciphertext over WebSockets. Sender identity, timestamps, and content stay inside the encrypted payload.
+
+Trust bootstrapping is intentionally out-of-band. Signal is "credential zero." Invites, approvals, recovery, and key rotation ceremonies happen over Signal so users can verify humans, not just server events. The tradeoff is explicit: Stealthlette targets small groups willing to do a one-time verification step, in exchange for a system where the provider can't meaningfully comply with "turn over the contents," because it never had them.
+
+---
+
+# Platform Architecture
+
+Shared foundation for the secure document and messaging apps. Both apps build on this.
+
+## Why This Exists
+
+Stealthlette assumes the same adversary across apps: legal demands, seized devices, and compelled infrastructure. The platform is designed so those events do not expose content.
+
+The server is explicitly untrusted. A legal demand gets encrypted blobs and minimal metadata. Reading content requires compromising member devices.
+
+---
+
+## Infrastructure
+
+Everything runs on Cloudflare's free/low-cost tier. No VPS, no persistent server process, minimal ops.
+
+| Component | Role |
+|---|---|
+| Pages | React/TypeScript SPA  -  static |
+| Workers | API layer, auth, key bundle management |
+| R2 | Encrypted blob storage |
+| D1 / KV | Minimal indices, encrypted key bundles, membership |
+| Durable Objects (messaging) | Per-conversation state + WebSocket hub |
+| Zero Trust (optional) | Coarse network access control |
+
+---
+
+## Trust Model
+
+### Signal as Credential Zero
+
+Every secure system has a bootstrap problem. Stealthlette does not solve it in-band. Signal is the root of trust. All out-of-band trust actions happen over Signal: invites, membership changes, key rotation after someone leaves, and recovery ceremonies. Document this rule and teach it to users.
+
+### Manual Approval Is a Feature
+
+Admin-controlled membership with explicit approval keeps the trust boundary clear. Don't automate this away.
+
+### Threat Model Scope
+
+Stealthlette is designed for small, trusted groups facing well-resourced adversaries (legal demands, device seizure, cloud provider compulsion). It is not designed for:
+
+- anonymous communication (Cloudflare sees connection IPs)
+- large, untrusted groups
+- users unwilling to do a one-time Signal verification step
+
+---
+
+## Authentication
+
+### Passkeys (WebAuthn)
+
+Passkeys gate access to the user's encrypted key bundle. One biometric or PIN gesture. Phishing-resistant. No passwords. The private key never leaves the device.
+
+Important: for high-sensitivity use, prefer passcodes over biometrics. Biometrics can be compelled in ways passcodes often cannot. (This is jurisdiction-dependent; treat it as user guidance, not legal advice.)
+
+#### PRF Extension for Storage Key Derivation
+
+Where supported, WebAuthn PRF (`prf`) derives a stable local wrapping key without server involvement.
+
+```ts
+// At authentication  -  derive a local storage wrapping key
+const assertion = await navigator.credentials.get({
+  publicKey: {
+    ...challenge,
+    extensions: { prf: { eval: { first: STORAGE_KEY_SALT } } },
+  },
+})
+
+const prf = assertion.getClientExtensionResults().prf
+if (prf?.results?.first) {
+  storageKey = await hkdf(prf.results.first, userId, "local-storage-v1")
+}
+````
+
+Browser support is incomplete. When PRF is unavailable, fall back to a wrapped storage key enrolled at registration and stored server-side (same pattern as channel key bundles). `flarelette-crypto` hides this behind `deriveStorageKey(assertion)` so callers always get a stable key.
+
+### OIDC (Self-Hosted)
+
+OIDC is self-hosted on Cloudflare Workers + D1. No third-party identity provider to target through legal demand. The provider implements the minimal surface:
+
+* `GET /.well-known/openid-configuration`
+* `GET /jwks`
+* `GET /authorize` (passkey challenge, issues auth code)
+* `POST /token` (PKCE exchange, returns ES512-signed JWT)
+* `GET /userinfo`
+
+Authentication is passkey-only. No passwords exist in the system.
+
+---
+
+## Gateway Pattern
+
+Each app has its own Gateway Worker and public entry point. Downstream Workers have no public URLs.
+
+### Two JWT Layers
+
+Two JWT layers serve different purposes:
+
+| Layer                  | Algorithm           | TTL    | Purpose                                        |
+| ---------------------- | ------------------- | ------ | ---------------------------------------------- |
+| External JWT (OIDC)    | ES512 (ECDSA P-521) | 15 min | User identity and authorization claims         |
+| Internal JWT (Gateway) | EdDSA (Ed25519)     | 60 sec | Gateway-to-service routing and request scoping |
+
+The Gateway validates the external JWT, mints a short-lived internal JWT, and routes requests over Service Bindings. Downstream Workers verify the internal JWT using a JWKS resolved via Service Binding (no public fetch).
+
+### Service Binding Topology
+
+```
+Browser
+  -> HTTPS -> Gateway Worker
+      validates external OIDC JWT (ES512)
+      mints internal JWT (EdDSA, 60s TTL)
+  -> Service Binding -> App Worker
+      verifies internal JWT via Gateway JWKS (Service Binding)
+  -> Service Binding -> Storage (R2, D1/KV, Durable Objects)
+```
+
+### Key Rotation
+
+The internal Ed25519 signing keypair is regenerated on every deploy. The private key is injected as a Worker Secret and never committed. After deploy, any internal JWT signed with the previous key becomes invalid.
+
+### Known Gaps (Explicit)
+
+* Internal JWTs are classical-only (Ed25519). This is acceptable because they are short-lived and content encryption is independent.
+* Internal JWTs are not request-bound. Short TTL limits blast radius. Track as a future hardening item.
+
+---
+
+## Encryption Architecture
+
+### Separation of Concerns
+
+Encryption happens in the browser before requests reach the backend. Auth (OIDC/Gateway) controls who can call APIs. Encryption controls who can read content. Breaking auth does not reveal content.
+
+| Compromise           | Attacker capability                                         |
+| -------------------- | ----------------------------------------------------------- |
+| OIDC/Gateway         | Can route requests  -  cannot read content                    |
+| Internal JWT forgery | Can route requests  -  cannot read content                    |
+| Content exposure     | Requires compromise of member devices and their key bundles |
+
+### Post-Quantum Hybrid Encryption
+
+Content uses a hybrid classical + post-quantum scheme. The goal is to defend both against current adversaries and "harvest now, decrypt later." Hybrid buys resilience: if one primitive fails, the other still protects content.
+
+All crypto choices are encapsulated in `flarelette-crypto`. App code calls high-level functions (`encryptDoc`, `decryptDoc`, `signPrekey`, `verifyPrekeyBundle`) and does not touch primitives directly.
+
+### Guarantees (Provided by flarelette-crypto)
+
+* hybrid KEM (classical + PQ)
+* authenticated encryption (tamper detection before plaintext exposure)
+* forward secrecy for messaging (Double Ratchet)
+* PQ signatures for prekey bundle integrity (messaging)
+* channel binding (keys for channel A can't decrypt channel B)
+
+---
+
+## Access Control & Membership
+
+### Onboarding Flow
+
+```
+Admin creates channel
+  -> generates channel key
+  -> stores encrypted key bundle for self
+
+New member joins
+  -> admin generates a single-use invite token (short TTL, KV)
+  -> app creates invite link
+  -> admin sends link over Signal
+  -> user clicks link, registers passkey
+  -> invite token consumed, key bundle created, auto-approved
+  -> Signal message confirms access is live
+```
+
+Signal confirmation is load-bearing security: it proves that membership changes were authorized by a trusted human.
+
+### Revocation
+
+Admin removes the user's key bundle. Re-key the channel if sensitivity warrants it, redistribute to remaining members, notify the group over Signal.
+
+### Recovery
+
+Recovery requires either a pre-enrolled backup passkey or an out-of-band recovery ceremony over Signal. There is no "email reset."
+
+---
+
+## Device Theft & Unauthorized Access
+
+### Core Rule: Keys Never Touch Disk
+
+Channel keys live in memory only. They are derived/unwrapped after passkey authentication and are zeroed on idle timeout, backgrounding, sign-out, or tab close. Encrypted blobs can be cached in IndexedDB (they are useless without the key). The key itself must never be written to IndexedDB or localStorage.
+
+### Always Re-Verify on Launch
+
+On every open, require a fresh passkey assertion before touching local caches. Session cookies are not sufficient.
+
+### Retry + Lockout
+
+Avoid predictable "wipe after N attempts" policies. Use exponential backoff with lockout state persisted in IndexedDB so refreshes don't reset it.
+
+| Attempt | Lockout                               |
+| ------- | ------------------------------------- |
+| 1 - 2     | immediate                             |
+| 3       | 30 seconds                            |
+| 4       | 5 minutes                             |
+| 5       | 1 hour                                |
+| 6       | purge local cache, require re-onboard |
+
+Purging the local cache is not data loss: encrypted blobs remain on the server.
+
+---
+
+## Duress Credential (Panic / Honeypot)
+
+Stealthlette supports a duress credential: a second valid passkey that authenticates successfully but triggers a silent safety path.
+
+When used:
+
+* app succeeds normally (no visible failure)
+* real keys are zeroed and local decrypted cache is purged
+* a decoy workspace renders (timing parity matters)
+* a server-side duress event is recorded or alerts an admin
+
+This is a mitigation, not a guarantee. Physical coercion with unlimited time defeats almost any system. Document that reality.
+
+---
+
+## Identity in Transit, Nothing Identifiable at Rest
+
+JWT identity is used in transit to authorize requests. After authorization, storage contains only:
+
+* opaque identifiers (doc IDs, channel IDs, sequence numbers)
+* encrypted payloads for everything else (titles, timestamps, sender identity, recipients)
+
+Do not store `sub` in plaintext at rest. It is stable and linkable and enables behavioral graphs even without content access.
+
+### What Cloudflare Sees
+
+Cloudflare can see connection IPs and request timing plus opaque storage keys. It cannot see content, titles, sender identity, or timestamps if those remain encrypted. If users require IP privacy, this architecture needs additional routing (Tor/mixnet) and should state that clearly.
+
+---
+
+## Known Limits & Mitigations
+
+This architecture reduces risk; it does not erase it. Key limits:
+
+1. **Coerced passkey gesture**
+   Mitigate with duress credential + user training; cannot fully prevent.
+
+2. **Compelled infrastructure (NSL/MLAT)**
+   Client-side encryption limits content exposure. Metadata/traffic analysis remains hard.
+
+3. **Compromised client or supply chain**
+   Pin deps, review updates, SRI for CDN assets. A compromised device defeats everything.
+
+4. **OIDC + storage on same provider**
+   Content encryption is independent; forged tokens still can't decrypt content. Infrastructure separation is a paid-tier upgrade path.
+
+5. **Signal bootstrap risks (SIM swap)**
+   Require safety number verification for sensitive trust establishment.
+
+6. **Traffic analysis**
+   Batch requests, consistent polling intervals; full mitigation requires mixnet-style routing.
+
+7. **Membership graph leakage**
+   Use unlinkable storage keys for key bundles (e.g., `HMAC(channelId || sub, serverSecret)`).
+
+8. **PQ library audit status**
+   Hybrid design reduces KEM risk; signature risk must be monitored. Abstraction makes swaps contained.
+
+9. **Durable Object region concentration**
+   EU jurisdiction (paid) + short retention window reduce value of compelled storage.
+
+10. **Recovery ceremonies**
+    Write step-by-step protocols and surface them in-app when needed.
+
+---
+
+## Future Direction: Native Client (V2)
+
+A native client can improve:
+
+* hardware-backed key storage (secure enclave)
+* reduced browser extension/script attack surface
+
+It does not fix:
+
+* keys must exist in memory while in use
+* coerced gestures
+* compromised OS
+
+Treat this as a V2 decision once real usage validates needs.
+
+---
+
+# Secure Messaging App
+
+Messaging-specific architecture: Double Ratchet, Durable Objects, and group messaging. Shared platform concerns are inherited from Platform Architecture.
+
+## Overview
+
+Messages are end-to-end encrypted before they reach the server. The backend stores and forwards ciphertext. A legal demand gets encrypted blobs and minimal delivery metadata.
+
+Messaging shares authentication (passkeys + OIDC), crypto primitives (`flarelette-crypto`), and trust bootstrap (Signal). Message storage is separate: messages live in a per-conversation Durable Object. Attachments live in R2.
+
+---
+
+## What Differs From Docs
+
+| Concern               | Docs                   | Messaging                            |
+| --------------------- | ---------------------- | ------------------------------------ |
+| Storage               | R2 blobs               | Durable Objects (conversation log)   |
+| Delivery              | pull on open           | push via WebSockets + backfill       |
+| Confidentiality model | long-lived channel key | Double Ratchet for forward secrecy   |
+| Retention             | until deleted          | hard 14-day window (+ sealed delete) |
+
+---
+
+## Encryption Architecture
+
+### Hybrid Double Ratchet
+
+Stealthlette uses a Double Ratchet for messaging (Signal-style), with a hybrid KEM at the ratchet step to add PQ resistance. Forward secrecy comes from the ratchet mechanism. The hybrid step defends against "harvest now, decrypt later."
+
+App code calls high-level exports (`initSession`, `initRatchet`, `ratchetEncrypt`, `ratchetDecrypt`) and does not touch primitives.
+
+### Session Setup: PQ-X3DH
+
+Prekey bundles are published to the server for session establishment:
+
+```ts
+interface PrekeyBundle {
+  identityKey:    { classical: Uint8Array; postQuantum: Uint8Array }   // long-term
+  signedPrekey:   { classical: Uint8Array; postQuantum: Uint8Array }   // rotated
+  signature:      Uint8Array                                           // PQ signature over signedPrekey
+  oneTimePrekeys: { classical: Uint8Array; postQuantum: Uint8Array }[] // optional
+}
+```
+
+Prekey substitution is mitigated by signatures plus safety-number verification. The UX should prompt users to verify safety numbers out-of-band over Signal for sensitive relationships.
+
+### Overhead
+
+PQ ratchet headers are larger than classical Signal headers. Expect ~KB-scale overhead per message. Acceptable for the threat model; document for constrained networks.
+
+---
+
+## Storage & Delivery
+
+### Durable Object Model
+
+Each conversation maps to one Durable Object (DO). The DO:
+
+* assigns monotonic `seqNo` for ordering
+* stores ciphertext envelopes
+* broadcasts to connected WebSockets
+* backfills on reconnect using `lastSeq`
+
+The DO never sees plaintext. Sender identity and timestamps are encrypted inside the payload.
+
+### Envelope Shape
+
+Plaintext outer shell includes only what the DO needs:
+
+```ts
+interface MessageShell {
+  seqNo: number
+}
+
+interface MessagePayload {
+  id: string
+  conversationId: string
+  senderId: string   // encrypted
+  sentAt: string     // encrypted
+  body: unknown      // encrypted
+}
+
+interface EncryptedMessage {
+  seqNo: number
+  ratchetHeader: string
+  nonce: string
+  mac: string
+  ciphertext: string
+}
+```
+
+### Retention (Hard 14 Days)
+
+Messages are hard-deleted after 14 days (server and client). This minimizes legal demand window and reduces the value of seized devices. Media attachments in R2 follow the same lifecycle window via bucket rules. Sealed delete provides immediate purge.
+
+---
+
+## Group Messaging
+
+Two-party chats use full Double Ratchet. Groups use a Sender Keys-style approach (PQ-wrapped distribution):
+
+* per-sender chain key for outbound messages
+* distribution message wraps sender key to each member using PQ-X3DH
+
+This scales O(n) on membership changes and on sender-key distribution events. Treat >20 members as "reconsider the threat model."
+
+---
+
+## Auth & Duress
+
+* WebSocket upgrades are authenticated by the Worker before passing to the DO.
+* Duress sessions behave normally at the auth layer; the application layer chooses the decoy conversation and triggers duress procedures.
+
+---
+
+# Secure Collaborative Document Platform
+
+Docs-specific architecture: R2 storage, per-document encryption, and a constrained collaboration model. Shared platform concerns are inherited from Platform Architecture.
+
+## Overview
+
+Documents are encrypted in the browser before upload. The server stores and serves opaque blobs. Only approved channel members can decrypt.
+
+A legal demand gets ciphertext and minimal indexing metadata. Reading documents requires compromise of member devices.
+
+---
+
+## Encryption Model
+
+### Channel Key + Per-User Key Bundles
+
+Each channel has a symmetric channel key:
+
+* generated at channel creation
+* wrapped per-member using passkey-derived protection
+* stored server-side only as encrypted bundles
+
+Runtime:
+
+```
+authenticate (OIDC + passkey)
+  -> fetch encrypted key bundle
+  -> unwrap channel key locally
+  -> encrypt/decrypt docs in browser
+  -> store ciphertext in R2
+```
+
+### Document Envelope
+
+The server stores only minimal plaintext index fields:
+
+```ts
+interface DocIndex {
+  id: string
+  channelId: string
+  permanent: boolean
+}
+
+interface DocPayload {
+  type: "richtext" | "spreadsheet" | "checklist"
+  title: string
+  content: unknown
+  owner: string
+  updatedAt: string
+  updatedBy: string
+}
+```
+
+`DocPayload` is encrypted end-to-end. Titles, timestamps, and user identifiers never appear in plaintext at rest.
+
+### Retention
+
+Default retention is 90 days, enforced by R2 lifecycle rules. "Permanent" is an explicit opt-in flag. Channel dissolution deletes non-permanent docs immediately; permanent docs require an explicit admin decision.
+
+---
+
+## Collaboration Model (Intentionally Constrained)
+
+Docs use explicit save with a lightweight checkout/checkin lock:
+
+* KV lock with TTL when editing
+* others see read-only with "X is editing"
+* lock clears on save or TTL expiry
+
+Real-time CRDT collaboration is out of scope because it either forces plaintext on the server or introduces significant crypto/sync complexity that undermines the core guarantee.
+
+---
+
+## UX Without Trust Leaks
+
+* cache encrypted blobs in IndexedDB; decrypt after passkey auth for fast opens
+* client-side search by decrypting and indexing locally
+* notifications can store event shells (doc ID + encrypted details) without storing content in plaintext
+
+
+
+
+
