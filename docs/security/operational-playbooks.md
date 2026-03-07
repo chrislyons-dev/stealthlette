@@ -1,14 +1,14 @@
-[← Docs](../README.md)
+﻿[<- Docs](../README.md)
 
 # Operational Playbooks
 
-These playbooks define how Stealthlette behaves under pressure: subpoena, compelled provider action, device seizure, and duress.
+These playbooks define how Stealthlette behaves under pressure: legal demand, compelled provider action, device seizure, and duress.
 
 Read this alongside [Security Architecture](./security-architecture.md) and [Security Requirements](./security-requirements.md).
 
 ---
 
-## OP-1 Subpoena / Legal Demand
+## OP-1 legal demand / Legal Demand
 
 ### Objective
 
@@ -115,3 +115,6 @@ Close incidents with verifiable recovery and hardening actions.
 - Revocation/rotation completed
 - Trust ceremonies completed where required
 - Follow-up requirement updates filed in security docs
+
+
+

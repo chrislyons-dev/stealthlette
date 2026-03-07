@@ -1,4 +1,4 @@
-[← Docs](../stealthlette.md)
+﻿[<- Docs](../stealthlette.md)
 
 # Security Architecture
 
@@ -12,7 +12,7 @@ Read this alongside [System Architecture](../architecture/system-architecture.md
 
 **Security from first commit.** Auth, authorization, key handling, and encryption are built into the core architecture, not bolted on later.
 
-**Untrusted server model.** Backend services are assumed subpoenaable/compellable and must not require plaintext content access.
+**Untrusted server model.** Backend services are assumed subject to legal compulsion and must not require plaintext content access.
 
 **Defense is system-level.** Algorithm strength matters, but metadata minimization, operational controls, and trust ceremonies are equally load-bearing.
 
@@ -26,11 +26,11 @@ Read this alongside [System Architecture](../architecture/system-architecture.md
 
 Stealthlette enforces explicit trust boundaries:
 
-1. Browser client ↔ OIDC worker (identity/auth)
-2. Browser client ↔ Gateway worker (access control)
-3. Gateway worker ↔ app workers (internal scoped auth)
-4. App workers ↔ storage planes (ciphertext persistence and retrieval)
-5. Member ↔ member trust actions (out-of-band via Signal)
+1. Browser client -> OIDC worker (identity/auth)
+2. Browser client -> Gateway worker (access control)
+3. Gateway worker -> app workers (internal scoped auth)
+4. App workers -> storage planes (ciphertext persistence and retrieval)
+5. Member -> member trust actions (out-of-band via Signal)
 
 Each boundary has independent controls; compromise in one boundary must not directly expose plaintext content.
 
@@ -42,11 +42,11 @@ All network and service-boundary hops carrying auth or content-related traffic m
 
 | Path | Requirement |
 |---|---|
-| Browser ↔ OIDC Worker | Protected transport for auth/token endpoints |
-| Browser ↔ Gateway Worker | Protected transport for API and websocket entry points |
-| Gateway Worker ↔ App Workers | Authenticated service-to-service calls with scoped internal JWT |
-| Messaging Worker ↔ Conversation DO | Authenticated in-platform invocation |
-| Worker ↔ storage APIs | Protected provider transport + authenticated request context |
+| Browser -> OIDC Worker | Protected transport for auth/token endpoints |
+| Browser -> Gateway Worker | Protected transport for API and websocket entry points |
+| Gateway Worker -> App Workers | Authenticated service-to-service calls with scoped internal JWT |
+| Messaging Worker -> Conversation DO | Authenticated in-platform invocation |
+| Worker -> storage APIs | Protected provider transport + authenticated request context |
 
 Design rule: transport/session protection is mandatory even though content is also encrypted end-to-end.
 
@@ -158,3 +158,7 @@ Companion operational docs:
 - [Operational Playbooks](./operational-playbooks.md)
 - [Metadata Resilience](./metadata-resilience.md)
 - [Trust Ceremonies](./trust-ceremonies.md)
+
+
+
+

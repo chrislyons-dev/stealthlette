@@ -1,52 +1,52 @@
-## Stealthlette Style Guide
+﻿## Stealthlette Style Guide
 
-This is a **product + docs + UI** style guide. It’s written for end-user security: clear, calm, specific, and honest.
+This is a **product + docs + UI** style guide. It's written for end-user security: clear, calm, specific, and honest.
 
 ### Voice principles
 
 - **Plain language, no theater.** Say what happens. Skip the vibes.
-- **Specific > strong.** “Encrypted in your browser before upload” beats “military-grade.”
+- **Specific > strong.** "Encrypted in your browser before upload" beats "military-grade."
 - **Truthful boundaries.** Always include the limit when it matters (IP/timing, compromised device, coercion).
 - **Actionable.** If you warn, give the next step.
-- **No blame.** Users are under stress. Don’t scold.
-- **Be concrete about actors.** Say “your infrastructure provider can see IP + timing” instead of “the internet can see…”
-- **No security swagger.** We don’t dunk on other tools, and we don’t promise magic.
+- **No blame.** Users are under stress. Don't scold.
+- **Be concrete about actors.** Say "your infrastructure provider can see IP + timing" instead of "the internet can see..."
+- **No security swagger.** We don't dunk on other tools, and we don't promise magic.
 
 ### Default tone
 
 - Calm, steady, helpful.
 - Confident but not swaggering.
-- “Here’s what’s true / here’s what to do.”
+- "Here's what's true / here's what to do."
 
 ### Formatting rules (docs)
 
-- Prefer **short paragraphs** (2–4 lines).
+- Prefer **short paragraphs** (2->4 lines).
 - Use lists for procedures and requirements.
 - Use **must / should / may** consistently:
   - **must** = security invariant / requirement
   - **should** = strong recommendation
   - **may** = optional / context-dependent
 - When making a claim, include:
-  - the **mechanism** (“encrypted in your browser”)
-  - the **limit** (“IP/timing still visible”)
-  - the **user step** if required (“verify over Signal”)
+  - the **mechanism** ("encrypted in your browser")
+  - the **limit** ("IP/timing still visible")
+  - the **user step** if required ("verify over Signal")
 
 ### Words to use (and avoid)
 
 **Use**
 
-- “encrypted,” “client-side,” “end-to-end”
-- “untrusted server,” “ciphertext,” “minimal metadata”
-- “verify,” “confirm,” “re-key,” “sealed delete”
-- “in scope / out of scope”
+- "encrypted," "client-side," "end-to-end"
+- "untrusted server," "ciphertext," "minimal metadata"
+- "verify," "confirm," "re-key," "sealed delete"
+- "in scope / out of scope"
 
 **Avoid**
 
-- “military-grade,” “unbreakable,” “hack-proof,” “NSA-proof”
-- “trust us,” “we guarantee”
-- “zero knowledge” (unless you define it precisely)
-- “anonymous” (unless you actually provide anonymity)
-- “secure by default” (unless you specify what defaults are and what they protect)
+- "military-grade," "unbreakable," "hack-proof," "NSA-proof"
+- "trust us," "we guarantee"
+- "zero knowledge" (unless you define it precisely)
+- "anonymous" (unless you actually provide anonymity)
+- "secure by default" (unless you specify what defaults are and what they protect)
 
 ### Standard phrases (copy patterns)
 
@@ -54,52 +54,52 @@ Use these consistently across README, UI, onboarding, error states.
 
 **Core claim**
 
-- “Stealthlette encrypts content in your browser before it reaches the server.”
+- "Stealthlette encrypts content in your browser before it reaches the server."
 
 **Untrusted server**
 
-- “The server stores encrypted blobs and minimal routing data. It can’t read your content.”
+- "The server stores encrypted blobs and minimal routing data. It can't read your content."
 
 **Limits**
 
-- “Your provider can still see connection IPs and timing.”
-- “A compromised device can expose content while it’s open.”
-- “Physical coercion can defeat most systems. Duress mode is a mitigation, not a guarantee.”
+- "Your provider can still see connection IPs and timing."
+- "A compromised device can expose content while it's open."
+- "Physical coercion can defeat most systems. Duress mode is a mitigation, not a guarantee."
 
 **Ceremonies**
 
-- “Invites and recovery are verified over Signal. This step is part of the security model.”
-- “If you skip verification, you’re trusting the server. Stealthlette is designed so you don’t have to.”
+- "Invites and recovery are verified over Signal. This step is part of the security model."
+- "If you skip verification, you're trusting the server. Stealthlette is designed so you don't have to."
 
 ### UI microcopy rules
 
-- **Never imply invisibility.** Don’t say “no one can ever see this.”
-- **Don’t over-explain crypto.** Explain outcomes and user responsibilities.
+- **Never imply invisibility.** Don't say "no one can ever see this."
+- **Don't over-explain crypto.** Explain outcomes and user responsibilities.
 - **Warnings should be crisp and calm.** No alarmist language, no shame.
 - **Security warnings:**
   - Title: what happened
   - One line: impact
   - One line: what to do
-  - Optional: “Learn more” link
+  - Optional: "Learn more" link
 
 Example warning format:
 
-- **Can’t verify invite**
-  - “This invite can’t be confirmed. Don’t proceed.”
-  - “Ask the admin to resend it over Signal.”
+- **Can't verify invite**
+  - "This invite can't be confirmed. Don't proceed."
+  - "Ask the admin to resend it over Signal."
 
 ### Error messages
 
 - No stack traces for users.
-- Don’t leak:
+- Don't leak:
   - IDs that encode relationships
   - credential IDs
   - token claims
-  - raw channel IDs or conversation IDs in user-facing errors (use “this channel” / “this conversation” unless in an admin debug view)
+  - raw channel IDs or conversation IDs in user-facing errors (use "this channel" / "this conversation" unless in an admin debug view)
 
 - Prefer:
-  - “We couldn’t decrypt this item. It may be corrupted or you may not have the key.”
-  - “Try re-authenticating with your passkey.”
+  - "We couldn't decrypt this item. It may be corrupted or you may not have the key."
+  - "Try re-authenticating with your passkey."
 
 ### Naming conventions (product)
 
@@ -117,7 +117,7 @@ Pick one and stick with it.
 2. What it stores (plaintext vs encrypted)
 3. Threat impact (does it add metadata?)
 4. Limits and user steps
-5. “What the server can see” (one paragraph, plain language)
+5. "What the server can see" (one paragraph, plain language)
 
 **Procedure doc (ceremonies)**
 
@@ -126,14 +126,14 @@ Pick one and stick with it.
 - Steps (numbered)
 - Verification step (Signal)
 - Failure modes + what to do
-- “What to do under pressure” (one short section for duress/recovery flows)
+- "What to do under pressure" (one short section for duress/recovery flows)
 
 ### UI visual style hints (Night Ops)
 
 - **Prefer borders over heavy shadows.** Shadow is allowed, but it should feel like depth, not drama.
 - **High contrast, low noise.** Avoid gradients unless they serve clarity.
-- **Reserve Signal Amber for “pay attention” moments.** Verification steps, security ceremonies, irreversible actions.
-- **Primary = action. Accent = attention.** Teal is your “do it” color. Amber is your “notice this” color.
+- **Reserve Signal Amber for "pay attention" moments.** Verification steps, security ceremonies, irreversible actions.
+- **Primary = action. Accent = attention.** Teal is your "do it" color. Amber is your "notice this" color.
 - **Danger is rare.** Use Alarm Red only for destructive actions and true failure states.
 
 ### Color Scheme: Night Ops
@@ -173,3 +173,8 @@ Pick one and stick with it.
   --focus: #2EE6D6;
 }
 ```
+
+
+
+
+

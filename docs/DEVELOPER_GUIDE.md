@@ -1,4 +1,4 @@
-# Stealthlette Developer Guide
+﻿# Stealthlette Developer Guide
 
 This guide covers everything you need to build and run Stealthlette locally: repo structure, local dev setup, worker patterns, UI conventions, and quality gates.
 
@@ -10,7 +10,7 @@ For the full architecture spec, see [`stealthlette.md`](./stealthlette.md).
 
 ## What This Is
 
-Stealthlette is a secure docs + messaging workspace for small, trusted groups. The server is explicitly untrusted — all content is encrypted in the browser before it reaches the backend. A subpoena or seized infrastructure yields ciphertext and minimal metadata, not readable content.
+Stealthlette is a secure docs + messaging workspace for small, trusted groups. The server is explicitly untrusted  -  all content is encrypted in the browser before it reaches the backend. A legal demand or seized infrastructure yields ciphertext and minimal metadata, not readable content.
 
 The backend is a zero-ops Cloudflare stack: a React SPA on Pages, a Gateway Worker, downstream app Workers, R2 for blob storage, D1/KV for indices and key bundles, and Durable Objects for messaging.
 
@@ -18,14 +18,14 @@ The backend is a zero-ops Cloudflare stack: a React SPA on Pages, a Gateway Work
 
 ## Monorepo Structure
 
-This is an **npm workspaces** monorepo. Use `npm` throughout — the broader flarelette ecosystem uses npm and consistency matters. Do not introduce pnpm or bun.
+This is an **npm workspaces** monorepo. Use `npm` throughout  -  the broader flarelette ecosystem uses npm and consistency matters. Do not introduce pnpm or bun.
 
 ```
 stealthlette/
 ├── packages/
 │   ├── app/               # React + Vite SPA (Cloudflare Pages)
 │   ├── workers/
-│   │   ├── gateway/       # Public entry point — JWT validation + routing
+│   │   ├── gateway/       # Public entry point  -  JWT validation + routing
 │   │   ├── oidc/          # Self-hosted OIDC (passkey auth, token issuance)
 │   │   ├── docs-service/  # Document storage and retrieval
 │   │   └── messaging/     # Durable Object conversations + WebSocket hub
@@ -61,7 +61,7 @@ These are separate repos consumed as npm dependencies, not workspace packages.
 
 | Package | Purpose | Local clone |
 |---|---|---|
-| `flarelette-crypto` | Crypto library — hybrid KEM, authenticated encryption, channel binding. Double Ratchet, Sender Keys, and PQ sigs required but not yet implemented; see `docs/reqs/` | `C:\Users\chris\git\flarelette-crypto` |
+| `flarelette-crypto` | Crypto library  -  hybrid KEM, authenticated encryption, channel binding. Double Ratchet, Sender Keys, and PQ sigs required but not yet implemented; see `docs/reqs/` | `C:\Users\chris\git\flarelette-crypto` |
 | `flarelette-jwt-kit` | JWT creation and verification | `C:\Users\chris\git\flarelette-jwt-kit` |
 | `flarelette-hono` | Hono auth middleware (JWT guard, policy builder) | `C:\Users\chris\git\flarelette-hono` |
 
@@ -79,7 +79,7 @@ For cross-repo local development, use `npm link` or `file:` references in `packa
 |---|---|
 | Frontend | React + TypeScript, Vite, Tailwind v4 |
 | Workers | Hono, flarelette-hono, flarelette-jwt-kit |
-| Crypto | flarelette-crypto (hybrid post-quantum — never import primitives directly) |
+| Crypto | flarelette-crypto (hybrid post-quantum  -  never import primitives directly) |
 | Blob storage | Cloudflare R2 |
 | Index + key bundles | Cloudflare D1 / KV |
 | Messaging state | Cloudflare Durable Objects |
@@ -130,7 +130,7 @@ In **dev**, each Worker is a separate `wrangler dev` process. The gateway routes
 USE_HTTP_SERVICES=true
 ```
 
-In **production**, the gateway uses Service Bindings — no HTTP, no public URLs on downstream workers:
+In **production**, the gateway uses Service Bindings  -  no HTTP, no public URLs on downstream workers:
 
 ```typescript
 // Gateway routing
@@ -184,7 +184,7 @@ Stealthlette uses a two-layer JWT system:
 | External JWT (OIDC) | ES512 (ECDSA P-521) | 15 min | Gateway |
 | Internal JWT (Gateway) | EdDSA (Ed25519) | 60 sec | Downstream Workers |
 
-The OIDC layer is self-hosted — there is no Cloudflare Access. The gateway validates the external JWT, mints a short-lived internal JWT, and forwards it via Service Binding. Downstream workers verify only the internal JWT.
+The OIDC layer is self-hosted  -  there is no Cloudflare Access. The gateway validates the external JWT, mints a short-lived internal JWT, and forwards it via Service Binding. Downstream workers verify only the internal JWT.
 
 ```typescript
 import { authGuardWithConfig, policy, type Policy } from 'flarelette-hono'
@@ -201,11 +201,11 @@ const authGuard = (p?: Policy) => async (c: Context, next: Next) => {
 app.get('/docs', authGuard(policy().needAll('read:docs').build()), handler)
 ```
 
-The `isDuress` claim flows through both JWT layers. Workers must branch on `isDuress` but must never deny access or fail closed — a duress session must look like success. See [`GUIDELINES.md`](./GUIDELINES.md) for the full duress plumbing requirement.
+The `isDuress` claim flows through both JWT layers. Workers must branch on `isDuress` but must never deny access or fail closed  -  a duress session must look like success. See [`GUIDELINES.md`](./GUIDELINES.md) for the full duress plumbing requirement.
 
 ### Request validation
 
-Use Zod + `@hono/zod-validator` for all request bodies. Treat all envelope parsing as hostile input — validate structure, bound sizes, reject unknown fields.
+Use Zod + `@hono/zod-validator` for all request bodies. Treat all envelope parsing as hostile input  -  validate structure, bound sizes, reject unknown fields.
 
 ```typescript
 import { zValidator } from '@hono/zod-validator'
@@ -225,7 +225,7 @@ app.post('/docs', authGuard(), zValidator('json', schema), handler)
 - `[env.preview]` and `[env.production]` sections for multi-environment config
 - Remote D1/KV/R2 with `remote = true` in preview; local bindings in development
 - `[observability] enabled = true` on all workers
-- Any Worker using `authGuard` from `flarelette-hono` must bind the JTI revocation KV namespace. See `docs/stealthlette.md` — Gateway Pattern > JTI Revocation KV for the required config pattern.
+- Any Worker using `authGuard` from `flarelette-hono` must bind the JTI revocation KV namespace. See `docs/stealthlette.md`  -  Gateway Pattern > JTI Revocation KV for the required config pattern.
 
 ### OpenAPI specs
 
@@ -235,13 +235,13 @@ The Gateway Worker must have `openapi-public.yaml` and `openapi-admin.yaml`. The
 
 ## UI / Design System
 
-The SPA follows the same **approach** as the personal site at `C:\Users\chris\git\home` — Tailwind v4, semantic CSS variables, component utility classes in `global.css` — but with Stealthlette's own token names and visual identity. Do not copy token names or values from the home app.
+The SPA follows the same **approach** as the personal site at `C:\Users\chris\git\home`  -  Tailwind v4, semantic CSS variables, component utility classes in `global.css`  -  but with Stealthlette's own token names and visual identity. Do not copy token names or values from the home app.
 
 Reference implementation: [`C:\Users\chris\git\home\src\styles\global.css`](file:///C:/Users/chris/git/home/src/styles/global.css)
 
 ### Setup
 
-Tailwind v4 with an `@theme` block — no `tailwind.config` file:
+Tailwind v4 with an `@theme` block  -  no `tailwind.config` file:
 
 ```css
 @import 'tailwindcss';
@@ -266,8 +266,8 @@ Defined in [`STYLE_GUIDE.md`](./STYLE_GUIDE.md) under "Night Ops." Define these 
 | `mist` | `#A7B3D6` | Muted text |
 | `stealth-teal` | `#2EE6D6` | Primary action |
 | `deep-teal` | `#23C7BA` | Primary hover |
-| `signal-amber` | `#F6C177` | Accent — ceremonies, warnings, irreversible actions |
-| `alarm-red` | `#FF4D4D` | Danger — destructive actions and true failures only |
+| `signal-amber` | `#F6C177` | Accent  -  ceremonies, warnings, irreversible actions |
+| `alarm-red` | `#FF4D4D` | Danger  -  destructive actions and true failures only |
 | `secure-green` | `#4ADE80` | Success |
 
 **Usage rules:**
@@ -277,7 +277,7 @@ Defined in [`STYLE_GUIDE.md`](./STYLE_GUIDE.md) under "Night Ops." Define these 
 
 ### Semantic variables
 
-Expose Night Ops tokens through `--theme-*` CSS variables. Light values on `:root`, dark overrides on `.dark`. Never use raw token names in component markup — always go through semantic variables.
+Expose Night Ops tokens through `--theme-*` CSS variables. Light values on `:root`, dark overrides on `.dark`. Never use raw token names in component markup  -  always go through semantic variables.
 
 | Group | Variables |
 |---|---|
@@ -298,7 +298,7 @@ Define Stealthlette-specific utility classes in `global.css` using the semantic 
 - Dark mode is class-based: `.dark` on `<html>`
 - Apply `.dark` before first paint via an inline script to avoid flash
 - Persist user preference in `localStorage`
-- A manual light/dark toggle is required — system preference (`prefers-color-scheme`) is the initial default only
+- A manual light/dark toggle is required  -  system preference (`prefers-color-scheme`) is the initial default only
 
 ### UI quality targets
 
@@ -337,7 +337,7 @@ Frontend packages additionally set:
 }
 ```
 
-Workers add `"types": ["@cloudflare/workers-types"]` and target `ES2022`. `noEmit: true` everywhere — type-check is a gate, not a build step.
+Workers add `"types": ["@cloudflare/workers-types"]` and target `ES2022`. `noEmit: true` everywhere  -  type-check is a gate, not a build step.
 
 ```bash
 npm run type-check --workspaces --if-present
@@ -404,7 +404,7 @@ Each package has a `vitest.config.ts`. Environment varies by package type:
 |---|---|
 | SPA (React) | `jsdom` + `@vitejs/plugin-react` |
 | Workers (no CF APIs) | `node` |
-| Workers (CF APIs — DO, KV, R2) | `@cloudflare/vitest-pool-workers` |
+| Workers (CF APIs  -  DO, KV, R2) | `@cloudflare/vitest-pool-workers` |
 
 Coverage uses the `v8` provider.
 
@@ -435,7 +435,7 @@ Default stance: minimize, redact, don't get clever.
 
 - Never log: JWTs, claims, `sub`, credential IDs, ciphertext, envelope contents, or channel IDs
 - No stack traces or internal identifiers in user-facing responses
-- If you can't debug without logging sensitive data, build better local dev tooling — not production logging
+- If you can't debug without logging sensitive data, build better local dev tooling  -  not production logging
 
 ---
 
@@ -445,7 +445,7 @@ Any PR touching data, auth, or storage must include a **Security Impact** sectio
 
 1. **What new data exists?** Where stored? Any plaintext? Why?
 2. **Does it create new metadata?** Can it reveal "who talked to whom," "when," or "how often"?
-3. **Does it change retention?** Longer retention increases subpoena value.
+3. **Does it change retention?** Longer retention increases legal demand value.
 4. **Does it touch identity?** Confirm `sub` is still transit-only.
 5. **Does it touch keys or secrets?** Confirm keys never touch disk and are not logged.
 6. **Does it weaken ceremonies?** Anything making Signal verification "optional" is suspect.
@@ -460,3 +460,6 @@ Any PR touching data, auth, or storage must include a **Security Impact** sectio
 - Avoid adding dependencies for convenience
 - Any dependency touching auth, crypto, or storage must document why it exists and why it is safe
 - Prefer tree-shakable libraries; don't ship an entire UI kit for two components
+
+
+

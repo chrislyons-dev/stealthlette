@@ -1,4 +1,4 @@
-[← Docs](../README.md)
+﻿[<- Docs](../README.md)
 
 # Metadata Resilience
 

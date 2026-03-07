@@ -1,6 +1,6 @@
-## Requirement: Secure Group Messaging (Sender Keys) without 1:1-only constraint
+﻿## Requirement: Secure Group Messaging (Sender Keys) without 1:1-only constraint
 
-Stealthlette must support **group conversations from day one** while still meeting the threat model’s forward secrecy goals. We will not ship a “single long-lived conversation key” design as the default for messaging.
+Stealthlette must support **group conversations from day one** while still meeting the threat model's forward secrecy goals. We will not ship a "single long-lived conversation key" design as the default for messaging.
 
 ### Design choice (groups compromise)
 
@@ -11,9 +11,9 @@ Stealthlette must support **group conversations from day one** while still meeti
 ### Security properties (required)
 
 - **Forward secrecy within group conversations (per sender stream):**
-  - Compromise of a sender’s current sending chain key must not expose that sender’s past messages beyond a bounded window (ratchet provides this).
+  - Compromise of a sender's current sending chain key must not expose that sender's past messages beyond a bounded window (ratchet provides this).
 - **No long-lived shared group key that decrypts the entire history:**
-  - There must not exist a single static “group channel key” that can decrypt all messages indefinitely.
+  - There must not exist a single static "group channel key" that can decrypt all messages indefinitely.
 - **Server cannot read content or correlate sender identity/timestamps at rest:**
   - Sender identity and timestamps are encrypted in the payload; the DO stores only ciphertext + `seqNo`.
 
@@ -30,7 +30,7 @@ Stealthlette must support **group conversations from day one** while still meeti
    - Distribution overhead is **O(n)** in group size and is acceptable.
 
 3. **Per-message encryption**
-   - Normal group messages are encrypted with the sender’s current sender chain key and advance the chain per message:
+   - Normal group messages are encrypted with the sender's current sender chain key and advance the chain per message:
      - Each message derives a unique message key from the chain and rotates the chain forward.
    - Normal message overhead is **O(1)**.
 
@@ -48,7 +48,7 @@ Stealthlette must support **group conversations from day one** while still meeti
 
 ### Explicit non-goals (for this compromise)
 
-- We do not require “full Double Ratchet per pair per message” inside groups.
+- We do not require "full Double Ratchet per pair per message" inside groups.
 - We do not require real-time read receipts.
 - Multi-device group sync is allowed to be constrained initially, but must not regress the security properties above.
 
@@ -56,3 +56,4 @@ Stealthlette must support **group conversations from day one** while still meeti
 
 - PQ signatures for prekey bundles (ML-DSA or SLH-DSA) to reduce reliance on out-of-band verification for bundle integrity.
 - Stronger post-compromise healing semantics for groups (beyond per-sender stream rotation) where feasible.
+

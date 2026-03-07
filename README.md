@@ -1,9 +1,9 @@
-# Stealthlette
+﻿# Stealthlette
 
-Stealthlette is inspired by *Cryptonomicon* by Neal Stephenson.  
+Stealthlette is inspired by _Cryptonomicon_ by Neal Stephenson.  
 In that story, crypto is never just "pick an algorithm and you are done." It is operational: who can be coerced, what metadata leaks, what signals reveal too much, and how systems fail under pressure. The WWII side of the book shows the paradox of intelligence and secrecy. The 1990s side shifts to building systems where secrets stay secret even when operators and infrastructure cannot be fully trusted.
 
-Stealthlette follows that same end-to-end view. The goal is to make cloud compromise, subpoenas, and infrastructure compulsion yield ciphertext and minimal metadata, not content.
+Stealthlette follows that same end-to-end view. The goal is to make cloud compromise and compelled access to infrastructure yield ciphertext and minimal metadata, not content.
 
 ## What Stealthlette Does
 
@@ -37,7 +37,7 @@ The server stores and routes encrypted blobs. Member devices hold the keys neede
 
 Stealthlette is for small, trusted groups that assume:
 
-- the cloud may be subpoenaed
+- the cloud may be subject to compelled access
 - devices may be seized
 - infrastructure may be compelled
 
@@ -63,3 +63,4 @@ Start here:
 ## License
 
 MIT. See `LICENSE`.
+

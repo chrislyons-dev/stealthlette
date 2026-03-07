@@ -1,4 +1,4 @@
-[← Docs](../stealthlette.md)
+﻿[<- Docs](../stealthlette.md)
 
 # Security Requirements
 

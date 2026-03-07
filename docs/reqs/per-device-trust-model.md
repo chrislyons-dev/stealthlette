@@ -1,8 +1,8 @@
-# Requirement: Per-Device PQ-Signed Prekey Bundles
+﻿# Requirement: Per-Device PQ-Signed Prekey Bundles
 
 Status: proposed (implement now)
 
-This requirement hardens Stealthlette’s messaging trust model against server-side prekey substitution. It preserves Signal as credential zero while making bundle integrity and continuity cryptographically verifiable after bootstrap.
+This requirement hardens Stealthlette's messaging trust model against server-side prekey substitution. It preserves Signal as credential zero while making bundle integrity and continuity cryptographically verifiable after bootstrap.
 
 ---
 
@@ -18,7 +18,7 @@ This does **not** replace Signal bootstrap. It reduces how much we rely on human
 
 - Prevent **server-side prekey substitution** once a device identity is trusted.
 - Support **multiple devices per user** with explicit per-device trust.
-- Provide **clear, end-user security UX**: “new device,” “device keys changed,” “verify over Signal.”
+- Provide **clear, end-user security UX**: "new device," "device keys changed," "verify over Signal."
 - Keep the server untrusted: no private keys and no plaintext identity metadata at rest.
 
 ---
@@ -188,13 +188,13 @@ Requirement:
 The product must include clear UI states:
 
 - **New device needs verification**
-  - “This device is not verified yet. Verify over Signal before sending sensitive messages.”
+  - "This device is not verified yet. Verify over Signal before sending sensitive messages."
 - **Device keys changed**
-  - “Security keys changed for this device. Don’t continue until you verify again over Signal.”
+  - "Security keys changed for this device. Don't continue until you verify again over Signal."
 - **Signature verification failed**
-  - “Can’t verify this device’s keys. Treat as unsafe.”
+  - "Can't verify this device's keys. Treat as unsafe."
 
-No “security theater.” Be specific and actionable.
+No "security theater." Be specific and actionable.
 
 ---
 
@@ -223,5 +223,6 @@ No “security theater.” Be specific and actionable.
 ## Future Hardening (Out of Scope for This Requirement)
 
 - Stronger group post-compromise healing semantics.
-- Enhanced device management UI (“active sessions,” “last used”) with strict metadata limits.
+- Enhanced device management UI ("active sessions," "last used") with strict metadata limits.
 - Alternative trust bootstraps beyond Signal.
+
