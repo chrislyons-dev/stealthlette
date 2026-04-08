@@ -1,4 +1,4 @@
-﻿# Stealthlette
+﻿# <img src="./docs/images/stealthlette-icon-128.png" alt="" height="56" width="56" style="vertical-align:middle"> **Stealthlette**
 
 Stealthlette is inspired by _Cryptonomicon_ by Neal Stephenson.  
 In that story, crypto is never just "pick an algorithm and you are done." It is operational: who can be coerced, what metadata leaks, what signals reveal too much, and how systems fail under pressure. The WWII side of the book shows the paradox of intelligence and secrecy. The 1990s side shifts to building systems where secrets stay secret even when operators and infrastructure cannot be fully trusted.
@@ -22,7 +22,7 @@ The server stores and routes encrypted blobs. Member devices hold the keys neede
 - The server is untrusted by design.
 - Identity is used in transit for auth, not stored in plaintext at rest.
 - Content is encrypted client-side before it reaches backend storage.
-- Trust ceremonies (invites, recovery, key rotation) are verified out-of-band over Signal.
+- Trust ceremonies (invites, recovery, key rotation) require out-of-band verification (procedure/channel defined in operational guides).
 - The system is designed for adversaries, incentives, and leakage, not just encryption on paper.
 
 ## Architecture Snapshot
@@ -63,4 +63,3 @@ Start here:
 ## License
 
 MIT. See `LICENSE`.
-

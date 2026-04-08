@@ -18,7 +18,7 @@ Stealthlette treats high-risk trust events as explicit ceremonies:
 4. Recovery ceremony
 5. Post-revocation re-key ceremony
 
-Signal remains credential zero for out-of-band human verification.
+Out-of-band human verification is required for trust ceremonies. Signal is the current recommended default channel, but approved alternatives may be used.
 
 ---
 
@@ -42,7 +42,7 @@ Transitions must be explicit and auditable.
 
 - New membership starts in `unverified`.
 - Sensitive operations are gated until verification completes.
-- UI must show exact next action for Signal verification.
+- UI must show exact next action for out-of-band verification in the configured channel.
 
 ### TC-2 New device verification
 
